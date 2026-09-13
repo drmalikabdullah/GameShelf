@@ -427,7 +427,10 @@ def apply_title(db, game_id, raw_title, platform="gog"):
         hero_data = steamgriddb.fetch_steam_hero(steam_app_id)
         if hero_data is not None:
             save_hero(db, game_id, hero_data, "jpg")
-        if api_key:
+        official_logo = steamgriddb.fetch_steam_logo(steam_app_id)
+        if official_logo is not None:
+            save_logo(db, game_id, official_logo, "png")
+        elif api_key:
             logo_data, logo_ext = steamgriddb.fetch_logo(resolved_title, api_key)
             if logo_data is not None:
                 save_logo(db, game_id, logo_data, logo_ext)

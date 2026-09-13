@@ -46,7 +46,7 @@ def request_bytes(url, timeout=30):
 
 
 def fetch_store_data(app_id):
-    url = f"https://store.steampowered.com/api/appdetails?appids={app_id}&l=english"
+    url = f"https://store.steampowered.com/api/appdetails?appids={app_id}&cc=US&l=english"
     data, _ = request_bytes(url)
     payload = json.loads(data.decode("utf-8"))
     result = payload.get(str(app_id), {})

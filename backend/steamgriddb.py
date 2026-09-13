@@ -303,6 +303,17 @@ def fetch_steam_hero(appid):
         image = download_bytes(url)
         if image is not None:
             return image
+    # Some releases publish only store header art, not a library hero.
+    return fetch_steam_header_only(appid)
+
+
+def fetch_steam_logo(appid):
+    """Fetch Steam's official transparent logo when a hash-free copy exists."""
+    for variant in ("logo_2x.png", "logo.png"):
+        url = f"https://shared.steamstatic.com/store_item_assets/steam/apps/{appid}/{variant}"
+        image = download_bytes(url)
+        if image is not None:
+            return image
     return None
 
 
@@ -530,7 +541,10 @@ def fetch_cover(title, api_key):
 def fetch_steam_screenshots(appid, limit=6):
     """Fetch up to `limit` screenshot URLs from Steam Store API for a known appid.
     Returns list of (data, ext) tuples ready to save to disk, or empty list."""
-    url = f"https://store.steampowered.com/api/appdetails/?appids={appid}"
+    url = (
+        "https://store.steampowered.com/api/appdetails/?"
+        + urllib.parse.urlencode({"appids": appid, "cc": "US", "l": "english"})
+    )
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
