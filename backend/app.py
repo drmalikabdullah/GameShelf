@@ -28,7 +28,7 @@ import enrich_story
 SIZE_RE = re.compile(r'^([\d.]+)\s*([KMGT]?)B?$', re.IGNORECASE)
 UNIT_MULT = {'': 1, 'K': 1024, 'M': 1024**2, 'G': 1024**3, 'T': 1024**4}
 NON_ALNUM_RE = re.compile(r'[^a-z0-9]+')
-PLATFORM_EXPORT_LABEL = {"gog": "GOG", "steam": "Steam", "ps3": "PS3", "ps4": "PS4"}
+PLATFORM_EXPORT_LABEL = {"gog": "GOG", "steam": "Steam", "ps3": "PS3", "ps4": "PS4", "ps5": "PS5"}
 VALID_PLATFORMS = set(PLATFORM_EXPORT_LABEL)
 
 
@@ -504,6 +504,11 @@ def ps3_page():
 @app.route("/ps4")
 def ps4_page():
     return send_from_directory(app.static_folder, "ps4.html")
+
+
+@app.route("/ps5")
+def ps5_page():
+    return send_from_directory(app.static_folder, "ps5.html")
 
 
 @app.route("/dashboard")
@@ -1042,7 +1047,7 @@ def dashboard_stats():
     installers, not actually-installed games, so that count alone doesn't
     mean "installed". "Playable" (exe_path set) is the real installed
     signal for GOG/Steam, since that's only set once a game has actually
-    been extracted/installed and pointed at its launch executable. PS3/PS4
+    been extracted/installed and pointed at its launch executable. PS3/PS4/PS5
     have no such concept (no launchable executable through this app), so
     folder-linked is the only meaningful metric there."""
     db = get_db()
@@ -1074,7 +1079,7 @@ def dashboard_stats():
         }
 
     overall = platform_totals()
-    platforms = {p: platform_totals("WHERE platform = ?", (p,)) for p in ("gog", "steam", "ps3", "ps4")}
+    platforms = {p: platform_totals("WHERE platform = ?", (p,)) for p in ("gog", "steam", "ps3", "ps4", "ps5")}
 
     ids_verified = db.execute(
         "SELECT COUNT(*) c FROM games WHERE gog_catalog_id IS NOT NULL AND gog_catalog_id != ''"
@@ -1171,7 +1176,7 @@ def dashboard_insights():
 
     storage_by_platform = [
         {"platform": p, "size_bytes": r["s"], "size_human": human_size(r["s"])}
-        for p in ("gog", "steam", "ps3", "ps4")
+        for p in ("gog", "steam", "ps3", "ps4", "ps5")
         for r in [db.execute("SELECT COALESCE(SUM(size_bytes),0) s FROM games WHERE platform=?", (p,)).fetchone()]
     ]
 
@@ -1201,7 +1206,7 @@ def monitor_stats():
 
     # By platform
     by_platform = {}
-    for platform in ['gog', 'steam', 'ps3', 'ps4']:
+    for platform in ['gog', 'steam', 'ps3', 'ps4', 'ps5']:
         data = db.execute("""
             SELECT COUNT(*) count, COALESCE(SUM(size_bytes), 0) size
             FROM games WHERE platform = ?

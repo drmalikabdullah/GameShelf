@@ -1,5 +1,5 @@
-const PLATFORM_LABEL = { gog: 'GOG', steam: 'Steam', ps3: 'PS3', ps4: 'PS4' };
-const PLATFORM_COLORS = { gog: '#f0a24a', steam: '#43d2ff', ps3: '#7788ff', ps4: '#ed3f9e' };
+const PLATFORM_LABEL = { gog: 'GOG', steam: 'Steam', ps3: 'PS3', ps4: 'PS4', ps5: 'PS5' };
+const PLATFORM_COLORS = { gog: '#f0a24a', steam: '#43d2ff', ps3: '#7788ff', ps4: '#ed3f9e', ps5: '#7ad7ff' };
 const STATUS_ORDER = ['backlog', 'playing', 'completed'];
 const STATUS_COLORS = { backlog: '#929bad', playing: '#43d2ff', completed: '#63e6a3' };
 
@@ -117,7 +117,7 @@ function initPlatformChart(platforms) {
   const ctx = document.getElementById('platformChart').getContext('2d');
   if (charts.platform) charts.platform.destroy();
 
-  const keys = ['gog', 'steam', 'ps3', 'ps4'];
+  const keys = ['gog', 'steam', 'ps3', 'ps4', 'ps5'];
   const counts = keys.map(k => platforms[k].total);
 
   const plugin = {
@@ -159,7 +159,7 @@ async function loadPlatformCards(platforms) {
   const section = document.getElementById('platformCardsSection');
   if (!section) return;
 
-  const html = ['gog', 'steam', 'ps3', 'ps4'].map(key => {
+  const html = ['gog', 'steam', 'ps3', 'ps4', 'ps5'].map(key => {
     const p = platforms[key];
     const showPlayable = key === 'gog' || key === 'steam';
     return `

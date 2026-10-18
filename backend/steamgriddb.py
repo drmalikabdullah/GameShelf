@@ -10,6 +10,7 @@ steamgriddb_key.txt file next to this script (one line, just the key).
 """
 import json
 import html
+import http.client
 import os
 import re
 import sys
@@ -250,7 +251,7 @@ def download_bytes(url):
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.read()
-    except (urllib.error.HTTPError, urllib.error.URLError):
+    except (urllib.error.HTTPError, urllib.error.URLError, http.client.IncompleteRead):
         return None
 
 

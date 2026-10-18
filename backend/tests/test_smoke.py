@@ -8,7 +8,7 @@ class PageAndApiSmokeTests(unittest.TestCase):
         self.client = app.app.test_client()
 
     def test_primary_pages_load(self):
-        for path in ("/", "/steam", "/ps3", "/ps4", "/dashboard", "/settings"):
+        for path in ("/", "/steam", "/ps3", "/ps4", "/ps5", "/dashboard", "/settings"):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.addCleanup(response.close)

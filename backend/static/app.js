@@ -333,7 +333,7 @@ function openModal(idOrGame) {
             <label>Notes</label>
             <textarea id="f-notes" placeholder="Any notes...">${escapeHtml(g.notes || '')}</textarea>
           </div>
-          ${g.platform === 'gog' && g.description ? `
+          ${g.description ? `
           <div class="field detail-story-field">
             <label>Story</label>
             <p class="story-text">${escapeHtml(g.description)}</p>
@@ -801,7 +801,7 @@ document.getElementById('trashBtn').addEventListener('click', openTrashModal);
 // searches /api/games with platform=all (already supported server-side)
 // instead of the per-shelf search box, and lets you open/edit a result
 // in place without leaving the current shelf.
-const PLATFORM_LABEL = { gog: 'GOG', steam: 'Steam', ps3: 'PS3', ps4: 'PS4' };
+const PLATFORM_LABEL = { gog: 'GOG', steam: 'Steam', ps3: 'PS3', ps4: 'PS4', ps5: 'PS5' };
 
 function openSearchAllModal() {
   state.activeId = null;
