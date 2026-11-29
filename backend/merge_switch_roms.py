@@ -21,6 +21,7 @@ BASE_TITLES = {
     "01007B600D5BC000": "Devil May Cry 3 Special Edition",
     "010092A0172E4000": "It Takes Two",
     "0100B99019412000": "Mario vs. Donkey Kong",
+    "010073401175E000": "Crash Bandicoot 4: It's About Time",
     "0100BEE017FC0000": "Just Dance 2025 Edition",
     "0100E1400BA96000": "Darksiders Warmastered Edition",
     "0100F7E00C70E000": "Hogwarts Legacy",
