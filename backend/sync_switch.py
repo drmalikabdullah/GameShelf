@@ -120,6 +120,7 @@ def clean_base_title(path):
         ("breath of the wild", "The Legend of Zelda: Breath of the Wild"),
         ("skyward sword", "The Legend of Zelda: Skyward Sword HD"),
         ("crash bandicoot 4", "Crash Bandicoot 4: It's About Time"),
+        ("just dance", "Just Dance 2025 Edition"),
     )
     for needle, title in rules:
         if needle in normalized:
