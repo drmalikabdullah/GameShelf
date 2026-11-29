@@ -108,6 +108,7 @@ def clean_base_title(path):
     stem = re.sub(r"\s*\[[^\]]+\]", "", stem)
     stem = re.sub(r"\s*\((?:World|USA|Europe|En|Ja|Fr|De|Es|It|Pt|Zh|Ko|nsw2u)[^)]*\)", "", stem, flags=re.IGNORECASE)
     stem = re.sub(r"\s+", " ", stem).strip(" ._-")
+    stem = re.sub(r"\s+v\d+(?:\.\d+)*$", "", stem, flags=re.IGNORECASE)
     if stem in NAME_ALIASES:
         return NAME_ALIASES[stem]
     normalized = stem.casefold().replace("_", " ")
