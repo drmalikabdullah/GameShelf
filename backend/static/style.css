@@ -4378,3 +4378,12 @@ body.gog-shelf-page::before {
 .switch-content-columns li span { overflow-wrap:anywhere; }
 .switch-content-columns li strong { white-space:nowrap; }
 @media (max-width:760px) { .switch-content-columns { grid-template-columns:1fr; } .switch-content-heading { align-items:flex-start; flex-direction:column; } }
+
+/* Switch shelf: Nintendo's official art is horizontal (about 16:9), so the
+   cards and covers are widened to show the game title clearly. */
+.switch-shelf-page .grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.switch-shelf-page .cover {
+  aspect-ratio: 16 / 9;
+}
