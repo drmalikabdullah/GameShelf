@@ -13,6 +13,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
@@ -28,8 +29,14 @@ import enrich_story
 SIZE_RE = re.compile(r'^([\d.]+)\s*([KMGT]?)B?$', re.IGNORECASE)
 UNIT_MULT = {'': 1, 'K': 1024, 'M': 1024**2, 'G': 1024**3, 'T': 1024**4}
 NON_ALNUM_RE = re.compile(r'[^a-z0-9]+')
-PLATFORM_EXPORT_LABEL = {"gog": "GOG", "steam": "Steam", "ps3": "PS3", "ps4": "PS4", "ps5": "PS5"}
+PLATFORM_EXPORT_LABEL = {"gog": "GOG", "steam": "Steam", "ps3": "PS3", "ps4": "PS4", "ps5": "PS5", "switch": "Switch"}
 VALID_PLATFORMS = set(PLATFORM_EXPORT_LABEL)
+PLATFORM_ORDER = {name: index for index, name in enumerate(("gog", "steam", "ps3", "ps4", "ps5", "switch"))}
+EDITION_WORDS_RE = re.compile(
+    r"\b(?:game of the year|goty|complete|definitive|director'?s cut|remastered|"
+    r"enhanced|master collection version|digital deluxe edition|deluxe edition|collection)\b",
+    re.IGNORECASE,
+)
 
 
 def normalize_search(text):
@@ -37,6 +44,36 @@ def normalize_search(text):
     "stalker" finds "S.T.A.L.K.E.R." and punctuation/spacing differences
     elsewhere (colons, apostrophes, hyphens) don't block a match either."""
     return NON_ALNUM_RE.sub('', (text or '').lower())
+
+
+def canonical_game_title(title):
+    """Return an edition-aware key for matching the same game across shelves.
+
+    Platform entries remain separate; this key is used only to present related
+    copies together. Numeric sequel markers are retained, so sequels cannot be
+    collapsed into their parent series accidentally.
+    """
+    value = unicodedata.normalize("NFKD", title or "").encode("ascii", "ignore").decode()
+    value = value.casefold().replace("&", " and ").replace("\ufffd", " ")
+    value = EDITION_WORDS_RE.sub(" ", value)
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", value)).strip()
+
+
+def multi_platform_groups(rows):
+    grouped = {}
+    for row in rows:
+        game = dict(row)
+        key = canonical_game_title(game.get("title"))
+        if key:
+            grouped.setdefault(key, []).append(game)
+    result = {}
+    for key, games in grouped.items():
+        platforms = {game["platform"] for game in games}
+        if len(platforms) < 2:
+            continue
+        games.sort(key=lambda game: (PLATFORM_ORDER.get(game["platform"], 99), game["title"].casefold()))
+        result[key] = games
+    return result
 
 
 def parse_size_input(token):
@@ -127,10 +164,12 @@ def ensure_columns(db, table, columns):
 # game field so a restore is lossless.
 _migration_db = sqlite3.connect(DB_PATH)
 ensure_columns(_migration_db, "games", {
+    "platform_id": "TEXT",
     "system_requirements": "TEXT",
     "trailer_url": "TEXT",
 })
 ensure_columns(_migration_db, "deleted_games", {
+    "platform_id": "TEXT",
     "steam_app_id": "TEXT",
     "exe_path": "TEXT",
     "logo_url": "TEXT",
@@ -511,6 +550,16 @@ def ps5_page():
     return send_from_directory(app.static_folder, "ps5.html")
 
 
+@app.route("/switch")
+def switch_page():
+    return send_from_directory(app.static_folder, "switch.html")
+
+
+@app.route("/multi-platform")
+def multi_platform_page():
+    return send_from_directory(app.static_folder, "multi-platform.html")
+
+
 @app.route("/dashboard")
 def dashboard_page():
     return send_from_directory(app.static_folder, "dashboard.html")
@@ -593,7 +642,43 @@ def list_games():
         # characters from both sides before comparing instead.
         needle = normalize_search(q)
         games = [g for g in games if needle in normalize_search(g["title"])]
+    all_rows = db.execute("SELECT id,title,platform FROM games").fetchall()
+    related = multi_platform_groups(all_rows)
+    for game in games:
+        matches = related.get(canonical_game_title(game["title"]), [])
+        game["platform_entries"] = [
+            {"id": match["id"], "title": match["title"], "platform": match["platform"]}
+            for match in matches
+        ]
+        game["platforms"] = [entry["platform"] for entry in game["platform_entries"]]
+        game["multi_platform"] = len(game["platforms"]) > 1
     return jsonify(games)
+
+
+@app.route("/api/multi-platform")
+def list_multi_platform_games():
+    db = get_db()
+    rows = db.execute("SELECT * FROM games ORDER BY title COLLATE NOCASE").fetchall()
+    payload = []
+    for key, matches in multi_platform_groups(rows).items():
+        serialized = [serialize_game(match) for match in matches]
+        representative = min(
+            serialized,
+            key=lambda game: (
+                len(EDITION_WORDS_RE.sub("", game["title"])),
+                PLATFORM_ORDER.get(game["platform"], 99),
+            ),
+        )
+        payload.append({
+            "key": key,
+            "title": representative["title"],
+            "cover_url": representative.get("cover_url"),
+            "hero_url": representative.get("hero_url"),
+            "platforms": [game["platform"] for game in serialized],
+            "games": serialized,
+        })
+    payload.sort(key=lambda group: group["title"].casefold())
+    return jsonify({"total": len(payload), "groups": payload})
 
 
 @app.route("/api/games/<int:game_id>", methods=["PATCH"])
@@ -723,7 +808,7 @@ def create_game():
 
 DELETED_GAMES_LIMIT = 50
 ARCHIVE_COLUMNS = [
-    "gog_id", "gog_catalog_id", "steam_app_id", "platform", "title",
+    "gog_id", "gog_catalog_id", "steam_app_id", "platform_id", "platform", "title",
     "size_bytes", "folder_path", "exe_path", "raw_paths", "status", "rating",
     "notes", "tags", "cover_url", "hero_url", "logo_url", "trailer_url", "genres",
     "description", "system_requirements", "developer", "release_date",
@@ -881,6 +966,15 @@ def stats():
     folder_join = "AND folder_path IS NOT NULL AND folder_path != ''" if where else "WHERE folder_path IS NOT NULL AND folder_path != ''"
     folders_linked = db.execute(f"SELECT COUNT(*) c FROM games {where} {folder_join}", params).fetchone()["c"]
 
+    switch_updates = switch_dlc = 0
+    if platform == "switch":
+        switch_updates = db.execute(
+            "SELECT COUNT(*) c FROM bonus_content b JOIN games g ON g.id=b.game_id WHERE g.platform='switch' AND b.kind='patch'"
+        ).fetchone()["c"]
+        switch_dlc = db.execute(
+            "SELECT COUNT(*) c FROM bonus_content b JOIN games g ON g.id=b.game_id WHERE g.platform='switch' AND b.kind='dlc'"
+        ).fetchone()["c"]
+
     return jsonify({
         "total_games": total,
         "total_size_human": human_size(total_size),
@@ -888,6 +982,8 @@ def stats():
         "ids_verified": ids_verified,
         "folders_linked": folders_linked,
         "folders_missing": total - folders_linked,
+        "updates": switch_updates,
+        "dlc": switch_dlc,
     })
 
 
@@ -1079,7 +1175,7 @@ def dashboard_stats():
         }
 
     overall = platform_totals()
-    platforms = {p: platform_totals("WHERE platform = ?", (p,)) for p in ("gog", "steam", "ps3", "ps4", "ps5")}
+    platforms = {p: platform_totals("WHERE platform = ?", (p,)) for p in ("gog", "steam", "ps3", "ps4", "ps5", "switch")}
 
     ids_verified = db.execute(
         "SELECT COUNT(*) c FROM games WHERE gog_catalog_id IS NOT NULL AND gog_catalog_id != ''"
@@ -1176,7 +1272,7 @@ def dashboard_insights():
 
     storage_by_platform = [
         {"platform": p, "size_bytes": r["s"], "size_human": human_size(r["s"])}
-        for p in ("gog", "steam", "ps3", "ps4", "ps5")
+        for p in ("gog", "steam", "ps3", "ps4", "ps5", "switch")
         for r in [db.execute("SELECT COALESCE(SUM(size_bytes),0) s FROM games WHERE platform=?", (p,)).fetchone()]
     ]
 
@@ -1206,7 +1302,7 @@ def monitor_stats():
 
     # By platform
     by_platform = {}
-    for platform in ['gog', 'steam', 'ps3', 'ps4', 'ps5']:
+    for platform in ['gog', 'steam', 'ps3', 'ps4', 'ps5', 'switch']:
         data = db.execute("""
             SELECT COUNT(*) count, COALESCE(SUM(size_bytes), 0) size
             FROM games WHERE platform = ?

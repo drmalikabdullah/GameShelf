@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS games (
     gog_catalog_id TEXT,                     -- the real GOG catalog product id, looked up from
                                               -- GOG's public catalog by title.
     steam_app_id  TEXT,                      -- Steam app ID for fetching screenshots and metadata
-    platform      TEXT NOT NULL DEFAULT 'gog', -- gog | steam | ps3 | ps4 | ps5
+    platform_id   TEXT,                      -- native catalog/title ID for console platforms
+    platform      TEXT NOT NULL DEFAULT 'gog', -- gog | steam | ps3 | ps4 | ps5 | switch
     title         TEXT NOT NULL,
     size_bytes    INTEGER DEFAULT 0,
     folder_path   TEXT,                      -- path to the game's install folder on disk; when
@@ -69,6 +70,7 @@ CREATE TABLE IF NOT EXISTS deleted_games (
     gog_id        TEXT,
     gog_catalog_id TEXT,
     steam_app_id  TEXT,
+    platform_id   TEXT,
     platform      TEXT,
     title         TEXT,
     size_bytes    INTEGER,

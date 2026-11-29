@@ -28,6 +28,28 @@ class Ps5FolderParsingTests(unittest.TestCase):
         self.assertEqual(title_id, "PPSA31291")
         self.assertEqual(title, "Tekken 3")
 
+    def test_current_loose_package_ids_use_clean_titles(self):
+        cases = {
+            "AI Limit-PPSA27366": "AI LIMIT",
+            "Black Myth Wukong-PPSA23226": "Black Myth: Wukong",
+            "Grand Theft Auto VI [PPSA38500] [v01.002]": "Grand Theft Auto VI",
+            "Lost Judgment-PPSA03774": "Lost Judgment",
+        }
+        for folder, expected in cases.items():
+            with self.subTest(folder=folder):
+                _title_id, title = sync_ps5.game_from_folder(Path(folder))
+                self.assertEqual(title, expected)
+
+    def test_folder_name_alias_uses_display_punctuation(self):
+        title_id, title = sync_ps5.game_from_folder(Path("Onimusha Way of the Sword"))
+        self.assertIsNone(title_id)
+        self.assertEqual(title, "Onimusha: Way of the Sword")
+
+    def test_tekken_tag_folder_uses_full_game_title(self):
+        title_id, title = sync_ps5.game_from_folder(Path("Tekken Tag"))
+        self.assertIsNone(title_id)
+        self.assertEqual(title, "Tekken Tag Tournament")
+
     def test_folder_size_totals_nested_files(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -40,3 +62,6 @@ class Ps5FolderParsingTests(unittest.TestCase):
         self.assertEqual(sync_ps5.STEAM_APP_IDS["PPSA01467"], "1817070")
         self.assertEqual(sync_ps5.STEAM_APP_IDS["PPSA10737"], "424840")
         self.assertEqual(sync_ps5.STEAM_APP_IDS["Werewolf The Apocalypse"], "679110")
+        self.assertEqual(sync_ps5.STEAM_APP_IDS["PPSA29934"], "3219030")
+        self.assertEqual(sync_ps5.STEAM_APP_IDS["PPSA27366"], "2407270")
+        self.assertEqual(sync_ps5.STEAM_APP_IDS["Tekken 7"], "389730")

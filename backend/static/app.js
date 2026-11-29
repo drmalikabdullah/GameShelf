@@ -1,6 +1,8 @@
 const PLATFORM = window.APP_PLATFORM || 'gog';
 const state = { status: 'all', q: '', sort: 'title', games: [], activeId: null };
+const PLATFORM_LABEL = { gog: 'GOG', steam: 'STEAM', ps3: 'PS3', ps4: 'PS4', ps5: 'PS5', switch: 'SWITCH' };
 let coverObserver = null;
+let deepLinkHandled = false;
 
 const PRESET_CASE_COLORS = [
   '#a85a5a', '#d4823c', '#c9a227', '#5aa968',
@@ -87,6 +89,11 @@ async function fetchGames() {
   const res = await fetch('/api/games?' + params.toString());
   state.games = await res.json();
   render();
+  if (!deepLinkHandled) {
+    deepLinkHandled = true;
+    const gameId = Number(new URLSearchParams(window.location.search).get('game'));
+    if (gameId && state.games.some(game => game.id === gameId)) openModal(gameId);
+  }
 }
 
 async function fetchStats() {
@@ -107,6 +114,12 @@ async function fetchStats() {
       bar.innerHTML = `
         <span class="stat-ok">📁 <b>${s.folders_linked}</b> folders linked</span>
         <span class="stat-bad">⚠️ <b>${s.folders_missing}</b> folders missing</span>
+      `;
+    } else if (PLATFORM === 'switch') {
+      bar.innerHTML = `
+        <span class="stat-ok">🎮 <b>${s.total_games}</b> base games</span>
+        <span class="stat-ok">⬆ <b>${s.updates}</b> updates</span>
+        <span class="stat-ok">🧩 <b>${s.dlc}</b> DLC packages</span>
       `;
     } else {
       bar.innerHTML = '';
@@ -140,20 +153,37 @@ function trailerUrl(g) {
   return g.trailer_url + '?t=' + encodeURIComponent(g.updated_at || '');
 }
 
+function platformBadges(g, linked = false) {
+  if (!g.multi_platform || !Array.isArray(g.platform_entries)) return '';
+  return `<div class="platform-badges">${g.platform_entries.map(entry => {
+    const label = PLATFORM_LABEL[entry.platform] || entry.platform.toUpperCase();
+    if (!linked || entry.id === g.id) {
+      return `<span class="platform-badge platform-${escapeHtml(entry.platform)} ${entry.id === g.id ? 'current' : ''}">${label}</span>`;
+    }
+    const shelf = entry.platform === 'gog' ? '/' : `/${entry.platform}`;
+    return `<a class="platform-badge platform-${escapeHtml(entry.platform)}" href="${shelf}?game=${entry.id}">${label}</a>`;
+  }).join('')}</div>`;
+}
+
 
 function statusDotInfo(g) {
-  const folderOk = !!(g.folder_path && g.folder_path.trim());
+  const archiveLinked = ['ps3', 'ps4', 'ps5', 'switch'].includes(g.platform) && Array.isArray(g.raw_paths) && g.raw_paths.length > 0;
+  const folderOk = !!(g.folder_path && g.folder_path.trim()) || archiveLinked;
   let buildOutdated = false;
   if (g.gog_id && g.latest_build && /^\d+$/.test(g.gog_id) && /^\d+$/.test(String(g.latest_build))) {
     buildOutdated = parseInt(g.gog_id, 10) < parseInt(g.latest_build, 10);
   }
-  if (folderOk && !buildOutdated) return { cls: 'dot-green', title: 'Up to date - folder linked' };
+  if (folderOk && !buildOutdated) return { cls: 'dot-green', title: archiveLinked ? 'Archive packages linked' : 'Up to date - folder linked' };
   if (folderOk && buildOutdated) return { cls: 'dot-red', title: `Build outdated (installed ${g.gog_id}, latest ${g.latest_build})` };
   if (!folderOk && !buildOutdated) return { cls: 'dot-yellow', title: 'No folder linked' };
   return { cls: 'dot-purple', title: `No folder linked and build outdated (installed ${g.gog_id}, latest ${g.latest_build})` };
 }
 
 function idLineText(g) {
+  if (g.platform === 'switch') {
+    const titleId = g.platform_id ? `Nintendo ID ${escapeHtml(g.platform_id)}` : 'Nintendo ID unavailable';
+    return `${titleId} · ${g.size_human}`;
+  }
   if (g.platform === 'steam') {
     const steamId = g.steam_app_id ? `Steam App ID ${escapeHtml(g.steam_app_id)}` : 'Steam App ID not verified';
     return `${steamId} · ${g.size_human}`;
@@ -186,6 +216,7 @@ function render() {
       </div>
       <div class="card-body">
         <div class="card-title" title="${escapeHtml(g.title)}"><span class="status-dot ${dot.cls}" title="${escapeHtml(dot.title)}"></span>${(g.platform === 'gog' || g.platform === 'steam') && !g.folder_path ? `<span class="folder-missing" title="No folder linked">⚠️</span>` : ''}${escapeHtml(g.title)}${g.release_date ? ` <span class="release-year">(${escapeHtml(g.release_date)})</span>` : ''}</div>
+        ${platformBadges(g)}
         ${g.platform === 'gog' && g.gog_id ? `<div class="card-build" title="Build version">Build ${escapeHtml(g.gog_id)}</div>` : ''}
         ${g.platform === 'steam' ? `<div class="card-build" title="Steam App ID">Steam ID ${g.steam_app_id ? escapeHtml(g.steam_app_id) : 'not verified'}</div>` : ''}
         <div class="card-meta">
@@ -220,6 +251,7 @@ function openModal(idOrGame) {
       <div class="detail-identity-copy">
         <h2>${escapeHtml(g.title)}${g.release_date ? ` <span class="release-year">(${escapeHtml(g.release_date)})</span>` : ''}</h2>
         <div class="id-line">${idLineText(g)}</div>
+        ${platformBadges(g, true)}
         <div class="detail-identity-summary">
           <div class="detail-summary-item">
             <span>Rating</span>
@@ -465,6 +497,34 @@ function openModal(idOrGame) {
   document.getElementById('overlay').classList.add('open');
 
   loadScreenshots(g);
+  if (g.platform === 'switch') loadBonusContent(g);
+}
+
+async function loadBonusContent(g) {
+  const response = await fetch(`/api/games/${g.id}/bonus`);
+  if (!response.ok || state.activeId !== g.id) return;
+  const items = await response.json();
+  const sheet = document.querySelector('.detail-sheet');
+  if (!sheet || !items.length) return;
+  const updates = items.filter(item => item.kind === 'patch');
+  const dlcs = items.filter(item => item.kind === 'dlc' || item.kind === 'extras');
+  const total = items.reduce((sum, item) => sum + Number(item.size_bytes || 0), 0);
+  const formatSize = bytes => {
+    if (!bytes) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+    return `${(bytes / (1024 ** index)).toFixed(index > 2 ? 1 : 0)} ${units[index]}`;
+  };
+  const rows = list => list.map(item => `<li><span>${escapeHtml(item.title)}</span><strong>${formatSize(item.size_bytes)}</strong></li>`).join('');
+  const section = document.createElement('section');
+  section.className = 'switch-content-panel';
+  section.innerHTML = `
+    <div class="switch-content-heading"><div><span class="switch-kicker">Archived content</span><h3>Updates &amp; DLC</h3></div><strong>${items.length} packages · ${formatSize(total)}</strong></div>
+    <div class="switch-content-columns">
+      <div><h4>Updates (${updates.length})</h4><ul>${updates.length ? rows(updates) : '<li><span>No update package found</span></li>'}</ul></div>
+      <div><h4>DLC (${dlcs.length})</h4><ul>${dlcs.length ? rows(dlcs) : '<li><span>No DLC package found</span></li>'}</ul></div>
+    </div>`;
+  sheet.prepend(section);
 }
 
 function selectDetailMedia(g, type, url, selectedButton) {
@@ -801,8 +861,6 @@ document.getElementById('trashBtn').addEventListener('click', openTrashModal);
 // searches /api/games with platform=all (already supported server-side)
 // instead of the per-shelf search box, and lets you open/edit a result
 // in place without leaving the current shelf.
-const PLATFORM_LABEL = { gog: 'GOG', steam: 'Steam', ps3: 'PS3', ps4: 'PS4', ps5: 'PS5' };
-
 function openSearchAllModal() {
   state.activeId = null;
   const modal = document.getElementById('modal');

@@ -273,7 +273,7 @@ def find_steam_appid(title):
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             data = json.load(r)
-    except (urllib.error.HTTPError, urllib.error.URLError):
+    except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError):
         return None
     items = data.get("items") or []
     if not items:
@@ -475,7 +475,7 @@ def fetch_steam_review_score(appid):
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             data = json.load(r)
-    except (urllib.error.HTTPError, urllib.error.URLError):
+    except (urllib.error.HTTPError, urllib.error.URLError, json.JSONDecodeError):
         return None
     score = data.get("query_summary", {}).get("review_score")
     return score if score else None

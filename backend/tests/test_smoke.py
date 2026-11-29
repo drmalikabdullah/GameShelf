@@ -8,7 +8,7 @@ class PageAndApiSmokeTests(unittest.TestCase):
         self.client = app.app.test_client()
 
     def test_primary_pages_load(self):
-        for path in ("/", "/steam", "/ps3", "/ps4", "/ps5", "/dashboard", "/settings"):
+        for path in ("/", "/steam", "/ps3", "/ps4", "/ps5", "/switch", "/multi-platform", "/dashboard", "/settings"):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.addCleanup(response.close)
@@ -20,12 +20,23 @@ class PageAndApiSmokeTests(unittest.TestCase):
             "/api/stats",
             "/api/dashboard",
             "/api/dashboard/lists",
+            "/api/multi-platform",
         ):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.addCleanup(response.close)
                 self.assertEqual(response.status_code, 200)
                 self.assertTrue(response.is_json)
+
+    def test_multi_platform_title_matching_is_edition_aware(self):
+        self.assertEqual(
+            app.canonical_game_title("Ghost of Tsushima Director's Cut"),
+            app.canonical_game_title("Ghost of Tsushima"),
+        )
+        self.assertNotEqual(
+            app.canonical_game_title("Resident Evil 2"),
+            app.canonical_game_title("Resident Evil 3"),
+        )
 
     def test_invalid_platform_is_rejected(self):
         response = self.client.post(

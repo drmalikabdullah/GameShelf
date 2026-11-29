@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Platform Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="gog-shelf-page multi-platform-page">
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-brand">The Shelf</div>
+    <a href="/">GOG Shelf</a>
+    <a href="/steam">Steam Shelf</a>
+    <a href="/ps3">PS3 Shelf</a>
+    <a href="/ps4">PS4 Shelf</a>
+    <a href="/ps5">PS5 Shelf</a>
+    <a href="/switch">Switch Shelf</a>
+    <a href="/multi-platform" class="active">🔗 Multi-Platform</a>
+    <div class="sidebar-divider"></div>
+    <a href="/dashboard">📊 Dashboard</a>
+    <a href="/settings">⚙ Settings</a>
+  </nav>
+  <div class="content">
+    <header>
+      <div class="title-row">
+        <h1>Multi-Platform <span>Games</span></h1>
+        <div class="stats" id="multiStats"></div>
+      </div>
+      <div class="summary-bar">Games present on two or more of your shelves. Every copy remains separate.</div>
+      <div class="controls multi-toolbar">
+        <input type="search" id="multiSearch" placeholder="Search multi-platform games…">
+        <select id="multiFilter">
+          <option value="all">All combinations</option>
+          <option value="three">3+ platforms</option>
+          <option value="steam-gog">Steam + GOG</option>
+          <option value="pc-console">PC + Console</option>
+        </select>
+      </div>
+    </header>
+    <main>
+      <div class="grid multi-platform-grid" id="multiGrid"></div>
+      <div class="empty" id="multiEmpty" style="display:none;">No multi-platform games match that filter</div>
+    </main>
+  </div>
+</div>
+<script src="/multi-platform.js"></script>
+</body>
+</html>

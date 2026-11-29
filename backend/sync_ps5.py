@@ -13,6 +13,9 @@ import sqlite3
 import subprocess
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
+
+import steamgriddb
 
 
 BASE_DIR = Path(__file__).parent
@@ -20,8 +23,28 @@ DEFAULT_SOURCE = Path(r"Y:\PS5")
 TITLE_FOLDER_RE = re.compile(r"^(PPSA\d{5})-\[(.+)\]$", re.IGNORECASE)
 TITLE_ID_RE = re.compile(r"PPSA\d{5}", re.IGNORECASE)
 TITLE_OVERRIDES = {
+    "Tekken Tag": "Tekken Tag Tournament",
+    "PPSA03527": "Grand Theft Auto III - The Definitive Edition",
+    "PPSA03530": "Grand Theft Auto: Vice City - The Definitive Edition",
+    "PPSA03774": "Lost Judgment",
+    "PPSA04123": "Oceanhorn 2: Knights of the Lost Realm",
+    "PPSA04264": "Grand Theft Auto V",
+    "PPSA05754": "The Matrix Awakens: An Unreal Engine 5 Experience",
+    "PPSA07570": "Mortal Kombat 1",
+    "PPSA08330": "God of War Ragnarok",
+    "PPSA14299": "Mafia: The Old Country Deluxe Edition",
+    "PPSA18026": "Planet Zoo",
+    "PPSA23226": "Black Myth: Wukong",
+    "PPSA25286": "Crimson Desert Enhanced",
+    "PPSA27366": "AI LIMIT",
+    "PPSA28416": "Star Wars Galactic Racer Deluxe Edition",
+    "PPSA29934": "Planet Zoo 2",
+    "PPSA38500": "Grand Theft Auto VI",
+    "PPSA01417": "Marvel's Spider-Man: Miles Morales",
+    "PPSA01685": "Sniper Elite 5",
     "PPSA01532": "Assassin's Creed Valhalla",
     "PPSA01467": "Marvel's Spider-Man Remastered",
+    "PPSA01474": "Ratchet & Clank: Rift Apart",
     "PPSA01748": "Marvel's Guardians of the Galaxy",
     "PPSA02225": "Ghost of Tsushima Director's Cut",
     "PPSA02343": "It Takes Two",
@@ -39,17 +62,22 @@ TITLE_OVERRIDES = {
     "PPSA08329": "God of War Ragnarok",
     "PPSA09518": "WUCHANG: Fallen Feathers",
     "PPSA10737": "Little Nightmares Enhanced Complete Edition",
+    "PPSA13427": "Horizon Zero Dawn Remastered",
     "PPSA10595": "TEKKEN 8",
     "PPSA11386": "007 First Light",
     "PPSA15368": "Contra: Operation Galuga",
     "PPSA17232": "Sniper Elite: Resistance",
     "PPSA17525": "Gears of War: Reloaded",
     "PPSA17597": "Sonic X Shadow Generations",
+    "PPSA17905": "Horizon Forbidden West",
     "PPSA18054": "STAR WARS Zero Company",
+    "PPSA18194": "METAL GEAR SOLID 4: Guns of the Patriots - Master Collection Version",
     "PPSA20396": "Assassin's Creed Shadows",
     "PPSA21564": "Astro Bot",
+    "PPSA21837": "LOLLIPOP CHAINSAW RePOP",
     "PPSA23126": "Palworld",
     "PPSA24913": "ACE COMBAT 8: WINGS OF THEVE",
+    "PPSA25258": "NINJA GAIDEN 4",
     "PPSA25642": "Clive Barker's Hellraiser: Revival",
     "PPSA27836": "Onimusha: Way of the Sword",
     "PPSA28183": "Assassin's Creed Black Flag Resynced",
@@ -59,10 +87,28 @@ TITLE_OVERRIDES = {
     "PPSA31291": "Tekken 3",
     "PPSA31246": "Resident Evil Requiem",
     "PPSA31371": "Tekken 5: Dark Resurrection",
+    "PPSA33627": "Disney/Pixar Toy Story: Retro Roundup!",
+    "Onimusha Way of the Sword": "Onimusha: Way of the Sword",
 }
 STEAM_APP_IDS = {
+    "PPSA01685": "1029690",
+    "PPSA03527": "1546970",
+    "PPSA03530": "1546990",
+    "PPSA04123": "1622710",
+    "PPSA04264": "3240220",
+    "PPSA07570": "1971870",
+    "PPSA14299": "1941540",
+    "PPSA18026": "703080",
+    "PPSA23226": "2358720",
+    "PPSA25286": "3321460",
+    "PPSA27366": "2407270",
+    "PPSA29934": "3219030",
+    "PPSA01417": "1817190",
+    "PPSA01593": "990080",
+    "PPSA01631": "997070",
     "PPSA01532": "2208920",
     "PPSA01467": "1817070",
+    "PPSA01474": "1895880",
     "PPSA01748": "1088850",
     "PPSA02225": "2215430",
     "PPSA02100": "1332010",
@@ -72,6 +118,8 @@ STEAM_APP_IDS = {
     "PPSA02530": "3357650",
     "PPSA02740": "2058180",
     "PPSA03775": "2058190",
+    "PPSA05132": "2138710",
+    "PPSA05389": "1659420",
     "PPSA05398": "1266700",
     "PPSA06774": "1888160",
     "PPSA07230": "3035570",
@@ -81,24 +129,93 @@ STEAM_APP_IDS = {
     "PPSA09518": "2277560",
     "PPSA10595": "1778820",
     "PPSA10737": "424840",
+    "PPSA13427": "2561580",
     "PPSA11386": "3768760",
     "PPSA15368": "2235020",
     "PPSA17232": "2169200",
     "PPSA17525": "2523720",
     "PPSA17597": "2513280",
+    "PPSA17905": "2420110",
     "PPSA18054": "2075800",
+    "PPSA18194": "2492670",
     "PPSA20396": "3159330",
+    "PPSA21837": "2658450",
     "PPSA23126": "1623730",
     "PPSA24913": "2288340",
+    "PPSA25258": "2627260",
     "PPSA25642": "1551980",
     "PPSA27836": "2638890",
+    "PPSA28416": "4078430",
     "PPSA28183": "3751950",
     "PPSA29343": "2001760",
     "PPSA34547": "3669870",
     "PPSA31246": "3764200",
+    "PPSA33627": "4049170",
     "Werewolf The Apocalypse": "679110",
+    "Broforce": "274190",
+    "Tekken 7": "389730",
 }
 PLAYSTATION_EXCLUSIVES = {
+    "PPSA29934": {
+        "description": (
+            "Build a wilder world with flying birds, fully aquatic species, "
+            "distinctive zoos, and expansive wildlife reserves."
+        ),
+        "developer": "Frontier Developments",
+        "genres": "Simulation, Strategy",
+        "release_date": "2026",
+        "artwork": {
+            "cover_url": (
+                "https://image.api.playstation.com/vulcan/ap/rnd/202605/0110/"
+                "5feefa4c7809beb8bc4fafba1f31cdb45ce8ab3b366252f6.png"
+            ),
+            "hero_url": (
+                "https://image.api.playstation.com/vulcan/ap/rnd/202605/0112/"
+                "8f414c7cd7a6201a41c06aca8a7ac0c67c428f1b52fffe2d.jpg"
+            ),
+            "logo_url": (
+                "https://image.api.playstation.com/vulcan/ap/rnd/202605/0110/"
+                "e3a75659d18ae988e33daaf9044d13ef1caac2e6800da87d.png"
+            ),
+        },
+        "screenshots": [],
+    },
+    "PPSA05754": {
+        "description": (
+            "A free cinematic and open-world interactive technical demonstration "
+            "created by Epic Games and partners to showcase Unreal Engine 5 on PS5."
+        ),
+        "developer": "Epic Games",
+        "genres": "Action, Adventure, Unique",
+        "release_date": "2021",
+        "artwork_slug": "matrix-awakens",
+        "artwork": {
+            "cover_url": (
+                "https://image.api.playstation.com/vulcan/ap/rnd/202111/3023/"
+                "2Xx5zJZOqDPuGZxQMf68YNaV.png"
+            ),
+            "hero_url": (
+                "https://image.api.playstation.com/vulcan/img/rnd/202112/1004/"
+                "GL18UpDta6lrsD2GNMeFzxsI.jpg"
+            ),
+            "logo_url": (
+                "https://image.api.playstation.com/vulcan/ap/rnd/202111/3023/"
+                "7EYUUxw7S4AoNGwKPNP1ODhj.png"
+            ),
+        },
+        "trailer_url": (
+            "https://vulcan.dl.playstation.net/img/rnd/202112/1005/"
+            "X7AlhcHMdRCbvvf6iZnY6poi.mp4"
+        ),
+        "screenshots": [
+            "https://image.api.playstation.com/vulcan/img/rnd/202112/1004/6OI49PvBV2eDpbvMC0PwGdLr.jpg",
+            "https://image.api.playstation.com/vulcan/img/rnd/202112/1004/3EItmDjtcJehy0W3M8LJPJ6W.png",
+            "https://image.api.playstation.com/vulcan/img/rnd/202112/1004/RutPLw0aJxUet67D1bUoTq0G.jpg",
+            "https://image.api.playstation.com/vulcan/img/rnd/202112/1004/zyJ3MeLpugzzW4s5W5Zhq0AK.jpg",
+            "https://image.api.playstation.com/vulcan/img/rnd/202112/1004/QFExT2lScvgujmTHUT0LKy8i.jpg",
+            "https://image.api.playstation.com/vulcan/img/rnd/202112/1004/nhJgTp5qZOh4PtUbHERcCQrz.jpg",
+        ],
+    },
     "PPSA21564": {
         "description": (
             "The PS5 mothership has been wrecked and Astro's bot crew scattered across "
@@ -204,7 +321,7 @@ def game_from_folder(folder: Path):
         detected_title = re.sub(r"^[\s\-\[\]]+|[\s\-\[\]]+$", "", detected_title)
     else:
         detected_title = folder.name
-    title = TITLE_OVERRIDES.get(title_id, detected_title)
+    title = TITLE_OVERRIDES.get(title_id) or TITLE_OVERRIDES.get(detected_title, detected_title)
     title = re.sub(r"\s+", " ", title).strip()
     return title_id, title
 
@@ -262,6 +379,18 @@ def enrich_playstation_exclusive(db, game_id, title_id):
             with urllib.request.urlopen(request, timeout=30) as response:
                 destination.write_bytes(response.read())
         db.execute(f"UPDATE games SET {field}=? WHERE id=?", (local_url, game_id))
+    trailer_source = media.get("trailer_url")
+    if trailer_source:
+        trailer_suffix = Path(urlparse(trailer_source).path).suffix or ".mp4"
+        trailer_destination = BASE_DIR / "static" / "trailers" / f"{game_id}{trailer_suffix}"
+        if not trailer_destination.is_file():
+            request = urllib.request.Request(trailer_source, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(request, timeout=60) as response:
+                trailer_destination.write_bytes(response.read())
+        db.execute(
+            "UPDATE games SET trailer_url=? WHERE id=?",
+            (f"/trailers/{trailer_destination.name}", game_id),
+        )
     existing = db.execute(
         "SELECT COUNT(*) FROM game_screenshots WHERE game_id=?", (game_id,)
     ).fetchone()[0]
@@ -273,16 +402,19 @@ def enrich_playstation_exclusive(db, game_id, title_id):
     screenshot_dir.mkdir(parents=True, exist_ok=True)
     saved = []
     try:
-        for position, asset in enumerate(media["screenshots"], 1):
-            url = f"https://gmedia.playstation.com/is/image/SIEPDC/{asset}?$1600px$"
+        for position, asset in enumerate(media.get("screenshots", []), 1):
+            url = asset if asset.startswith(("http://", "https://")) else (
+                f"https://gmedia.playstation.com/is/image/SIEPDC/{asset}?$1600px$"
+            )
             request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            destination = screenshot_dir / f"{position}.jpg"
+            suffix = Path(urlparse(url).path).suffix or ".jpg"
+            destination = screenshot_dir / f"{position}{suffix}"
             with urllib.request.urlopen(request, timeout=30) as response:
                 destination.write_bytes(response.read())
             saved.append(destination)
             db.execute(
                 "INSERT INTO game_screenshots (game_id,path,position) VALUES (?,?,?)",
-                (game_id, f"/screenshots/{game_id}/{position}.jpg", position),
+                (game_id, f"/screenshots/{game_id}/{destination.name}", position),
             )
         db.commit()
     except Exception:
@@ -293,7 +425,29 @@ def enrich_playstation_exclusive(db, game_id, title_id):
     return len(saved)
 
 
-def sync(source=DEFAULT_SOURCE, db_path=BASE_DIR / "games.db", enrich_artwork=True, enrich_media=True):
+def archive_missing_games(db, active_game_ids):
+    """Move PS5 entries absent from the archive into GameShelf's recycle bin."""
+    import app
+
+    missing = db.execute(
+        "SELECT * FROM games WHERE platform='ps5'"
+    ).fetchall()
+    missing = [row for row in missing if row["id"] not in active_game_ids]
+    for row in missing:
+        db.execute("UPDATE bonus_content SET game_id=NULL WHERE game_id=?", (row["id"],))
+        columns = ["original_id"] + app.ARCHIVE_COLUMNS
+        placeholders = ", ".join("?" for _ in columns)
+        values = [row["id"]] + [row[column] for column in app.ARCHIVE_COLUMNS]
+        db.execute(
+            f"INSERT INTO deleted_games ({', '.join(columns)}) VALUES ({placeholders})",
+            values,
+        )
+        db.execute("DELETE FROM games WHERE id=?", (row["id"],))
+        print(f"Archived missing PS5 game: {row['title']}", flush=True)
+    return len(missing)
+
+
+def sync(source=DEFAULT_SOURCE, db_path=BASE_DIR / "games.db", enrich_artwork=True, enrich_media=True, prune_missing=True):
     source = Path(source)
     if not source.is_dir():
         raise FileNotFoundError(f"PS5 archive folder is unavailable: {source}")
@@ -304,7 +458,8 @@ def sync(source=DEFAULT_SOURCE, db_path=BASE_DIR / "games.db", enrich_artwork=Tr
         grouped.setdefault(title_id or title.casefold(), {"title_id": title_id, "title": title, "folders": []})["folders"].append(folder)
     db = sqlite3.connect(db_path)
     db.row_factory = sqlite3.Row
-    new_count = updated_count = 0
+    new_count = updated_count = archived_count = 0
+    active_game_ids = set()
     try:
         for group in grouped.values():
             title_id, title, game_folders = group["title_id"], group["title"], group["folders"]
@@ -329,15 +484,29 @@ def sync(source=DEFAULT_SOURCE, db_path=BASE_DIR / "games.db", enrich_artwork=Tr
                     (title, size_bytes, raw_paths, str(folder)),
                 ).lastrowid
                 new_count += 1
+            active_game_ids.add(game_id)
             db.commit()
+            app_id = STEAM_APP_IDS.get(title_id or title)
             if enrich_artwork and not (row and row[1]):
                 print(f"Fetching artwork: {title}", flush=True)
                 import app
                 try:
-                    app.apply_title(db, game_id, title, "ps5")
+                    if app_id:
+                        cover_data, cover_ext = steamgriddb.fetch_steam_official(app_id)
+                        if cover_data is not None:
+                            app.save_cover(db, game_id, cover_data, cover_ext)
+                        hero_data = steamgriddb.fetch_steam_hero(app_id)
+                        if hero_data is not None:
+                            app.save_hero(db, game_id, hero_data, "jpg")
+                        logo_data = steamgriddb.fetch_steam_logo(app_id)
+                        if logo_data is not None:
+                            app.save_logo(db, game_id, logo_data, "png")
+                        if cover_data is None:
+                            app.apply_title(db, game_id, title, "ps5")
+                    else:
+                        app.apply_title(db, game_id, title, "ps5")
                 except Exception as error:
                     print(f"Artwork warning for {title}: {error}", flush=True)
-            app_id = STEAM_APP_IDS.get(title_id or title)
             if enrich_media and app_id:
                 db.execute("UPDATE games SET steam_app_id=? WHERE id=?", (app_id, game_id))
                 db.commit()
@@ -362,13 +531,15 @@ def sync(source=DEFAULT_SOURCE, db_path=BASE_DIR / "games.db", enrich_artwork=Tr
                 except Exception as error:
                     print(f"Media warning for {title}: {error}", flush=True)
             print(f"{game_id}\t{title_id or '-'}\t{title}\t{size_bytes}\t{folder}", flush=True)
+        if prune_missing:
+            archived_count = archive_missing_games(db, active_game_ids)
         db.commit()
     except Exception:
         db.rollback()
         raise
     finally:
         db.close()
-    return len(grouped), new_count, updated_count
+    return len(grouped), new_count, updated_count, archived_count
 
 
 if __name__ == "__main__":
@@ -377,11 +548,16 @@ if __name__ == "__main__":
     parser.add_argument("--db", type=Path, default=BASE_DIR / "games.db")
     parser.add_argument("--no-artwork", action="store_true", help="skip artwork lookup")
     parser.add_argument("--no-media", action="store_true", help="skip descriptions, screenshots, and trailers")
+    parser.add_argument("--keep-missing", action="store_true", help="do not archive PS5 shelf entries absent from the source folder")
     arguments = parser.parse_args()
-    total, added, updated = sync(
+    total, added, updated, archived = sync(
         arguments.source,
         arguments.db,
         enrich_artwork=not arguments.no_artwork,
         enrich_media=not arguments.no_media,
+        prune_missing=not arguments.keep_missing,
     )
-    print(f"PS5 sync complete: {total} folders, {added} added, {updated} refreshed")
+    print(
+        f"PS5 sync complete: {total} folders, {added} added, "
+        f"{updated} refreshed, {archived} missing archived"
+    )
