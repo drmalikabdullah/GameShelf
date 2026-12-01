@@ -76,7 +76,7 @@ TITLE_OVERRIDES = {
     "PPSA21564": "Astro Bot",
     "PPSA21837": "LOLLIPOP CHAINSAW RePOP",
     "PPSA23126": "Palworld",
-    "PPSA24913": "ACE COMBAT 8: WINGS OF THEVE",
+    "PPSA24913": "ACE COMBAT 8: WINGS OF THE VEIL",
     "PPSA25258": "NINJA GAIDEN 4",
     "PPSA25642": "Clive Barker's Hellraiser: Revival",
     "PPSA27836": "Onimusha: Way of the Sword",

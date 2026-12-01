@@ -504,8 +504,10 @@ async function loadBonusContent(g) {
   const response = await fetch(`/api/games/${g.id}/bonus`);
   if (!response.ok || state.activeId !== g.id) return;
   const items = await response.json();
-  const sheet = document.querySelector('.detail-sheet');
-  if (!sheet || !items.length) return;
+  const sheetEl = document.querySelector('.detail-sheet');
+  const tabBar = sheetEl && sheetEl.querySelector('.detail-tabs');
+  const columns = sheetEl && sheetEl.querySelector('.detail-columns');
+  if (!sheetEl || !tabBar || !columns || !items.length) return;
   const updates = items.filter(item => item.kind === 'patch');
   const dlcs = items.filter(item => item.kind === 'dlc' || item.kind === 'extras');
   const total = items.reduce((sum, item) => sum + Number(item.size_bytes || 0), 0);
@@ -516,15 +518,40 @@ async function loadBonusContent(g) {
     return `${(bytes / (1024 ** index)).toFixed(index > 2 ? 1 : 0)} ${units[index]}`;
   };
   const rows = list => list.map(item => `<li><span>${escapeHtml(item.title)}</span><strong>${formatSize(item.size_bytes)}</strong></li>`).join('');
-  const section = document.createElement('section');
-  section.className = 'switch-content-panel';
-  section.innerHTML = `
+  const tab = document.createElement('button');
+  tab.type = 'button';
+  tab.className = 'detail-tab';
+  tab.dataset.detailTab = 'archive';
+  tab.setAttribute('role', 'tab');
+  tab.setAttribute('aria-selected', 'false');
+  tab.textContent = `Archived (${items.length})`;
+  tabBar.appendChild(tab);
+
+  const panel = document.createElement('section');
+  panel.className = 'detail-column detail-tab-panel switch-content-panel';
+  panel.dataset.detailPanel = 'archive';
+  panel.hidden = true;
+  panel.style.gridColumn = '1 / -1';
+  panel.innerHTML = `
     <div class="switch-content-heading"><div><span class="switch-kicker">Archived content</span><h3>Updates &amp; DLC</h3></div><strong>${items.length} packages · ${formatSize(total)}</strong></div>
     <div class="switch-content-columns">
       <div><h4>Updates (${updates.length})</h4><ul>${updates.length ? rows(updates) : '<li><span>No update package found</span></li>'}</ul></div>
       <div><h4>DLC (${dlcs.length})</h4><ul>${dlcs.length ? rows(dlcs) : '<li><span>No DLC package found</span></li>'}</ul></div>
     </div>`;
-  sheet.prepend(section);
+  columns.appendChild(panel);
+
+  tab.addEventListener('click', () => {
+    sheetEl.querySelectorAll('[data-detail-tab]').forEach(button => {
+      const selected = button === tab;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-selected', String(selected));
+    });
+    sheetEl.querySelectorAll('[data-detail-panel]').forEach(p => {
+      const selected = p.dataset.detailPanel === 'archive';
+      p.hidden = !selected;
+      p.classList.toggle('active', selected);
+    });
+  });
 }
 
 function selectDetailMedia(g, type, url, selectedButton) {
