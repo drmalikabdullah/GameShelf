@@ -1,6 +1,6 @@
 const PLATFORM = window.APP_PLATFORM || 'gog';
 const state = { status: 'all', q: '', sort: 'title', games: [], activeId: null };
-const PLATFORM_LABEL = { gog: 'GOG', steam: 'STEAM', ps3: 'PS3', ps4: 'PS4', ps5: 'PS5', switch: 'SWITCH' };
+const PLATFORM_LABEL = { gog: 'GOG', steam: 'STEAM', ps3: 'PS3', ps4: 'PS4', ps5: 'PS5', switch: 'SWITCH', others: 'OTHERS' };
 let coverObserver = null;
 let deepLinkHandled = false;
 
@@ -153,6 +153,12 @@ function trailerUrl(g) {
   return g.trailer_url + '?t=' + encodeURIComponent(g.updated_at || '');
 }
 
+function mediaFormatChip(g) {
+  if (g.platform !== 'ps5' || !g.media_format) return '';
+  const isDisc = g.media_format === 'Disc';
+  return `<span class="media-format-chip ${isDisc ? 'format-disc' : 'format-package'}" title="${isDisc ? 'Disc format (extracted disc files)' : 'Package format (PKG installer)'}">${escapeHtml(g.media_format)}</span>`;
+}
+
 function platformBadges(g, linked = false) {
   if (!g.multi_platform || !Array.isArray(g.platform_entries)) return '';
   return `<div class="platform-badges">${g.platform_entries.map(entry => {
@@ -216,7 +222,7 @@ function render() {
       </div>
       <div class="card-body">
         <div class="card-title" title="${escapeHtml(g.title)}"><span class="status-dot ${dot.cls}" title="${escapeHtml(dot.title)}"></span>${(g.platform === 'gog' || g.platform === 'steam') && !g.folder_path ? `<span class="folder-missing" title="No folder linked">⚠️</span>` : ''}${escapeHtml(g.title)}${g.release_date ? ` <span class="release-year">(${escapeHtml(g.release_date)})</span>` : ''}</div>
-        ${platformBadges(g)}
+        ${platformBadges(g)}${mediaFormatChip(g)}
         ${g.platform === 'gog' && g.gog_id ? `<div class="card-build" title="Build version">Build ${escapeHtml(g.gog_id)}</div>` : ''}
         ${g.platform === 'steam' ? `<div class="card-build" title="Steam App ID">Steam ID ${g.steam_app_id ? escapeHtml(g.steam_app_id) : 'not verified'}</div>` : ''}
         <div class="card-meta">
@@ -251,7 +257,7 @@ function openModal(idOrGame) {
       <div class="detail-identity-copy">
         <h2>${escapeHtml(g.title)}${g.release_date ? ` <span class="release-year">(${escapeHtml(g.release_date)})</span>` : ''}</h2>
         <div class="id-line">${idLineText(g)}</div>
-        ${platformBadges(g, true)}
+        ${platformBadges(g, true)}${mediaFormatChip(g)}
         <div class="detail-identity-summary">
           <div class="detail-summary-item">
             <span>Rating</span>
@@ -817,12 +823,30 @@ async function submitAddGame() {
   const title = input.value.trim();
   if (!title) return;
   const hint = document.getElementById('saveHint');
-  hint.textContent = 'adding & looking up cover art…';
-  const res = await fetch('/api/games', {
+  hint.textContent = 'checking for existing games…';
+  const post = (extra) => fetch('/api/games', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, platform: PLATFORM })
+    body: JSON.stringify({ title, platform: PLATFORM, ...extra })
   });
+  let res = await post({});
+  if (res.status === 409) {
+    const data = await res.json();
+    const list = (data.matches || [])
+      .map(m => `• ${m.title} (${PLATFORM_LABEL[m.platform] || m.platform})`)
+      .join('\n');
+    const addAnyway = window.confirm(
+      `A game with this name already exists:\n${list}\n\nAdd "${title}" as a new game anyway?`
+    );
+    if (!addAnyway) {
+      hint.textContent = 'not added';
+      return;
+    }
+    hint.textContent = 'adding & looking up cover art…';
+    res = await post({ allow_duplicate: true });
+  } else {
+    hint.textContent = 'adding & looking up cover art…';
+  }
   if (res.ok) {
     document.getElementById('overlay').classList.remove('open');
     await fetchGames();

@@ -326,6 +326,16 @@ def game_from_folder(folder: Path):
     return title_id, title
 
 
+def media_format(folders):
+    """'Package' when the game was copied as a PKG installer, otherwise 'Disc'
+    (an extracted disc image, which has no .pkg file)."""
+    for folder in folders:
+        for _root, _dirs, files in os.walk(folder):
+            if any(name.casefold().endswith(".pkg") for name in files):
+                return "Package"
+    return "Disc"
+
+
 def folder_size(folder: Path):
     if os.name == "nt":
         result = subprocess.run(
@@ -458,6 +468,8 @@ def sync(source=DEFAULT_SOURCE, db_path=BASE_DIR / "games.db", enrich_artwork=Tr
         grouped.setdefault(title_id or title.casefold(), {"title_id": title_id, "title": title, "folders": []})["folders"].append(folder)
     db = sqlite3.connect(db_path)
     db.row_factory = sqlite3.Row
+    if "media_format" not in {row[1] for row in db.execute("PRAGMA table_info(games)")}:
+        db.execute("ALTER TABLE games ADD COLUMN media_format TEXT")
     new_count = updated_count = archived_count = 0
     active_game_ids = set()
     try:
@@ -467,21 +479,22 @@ def sync(source=DEFAULT_SOURCE, db_path=BASE_DIR / "games.db", enrich_artwork=Tr
             raw_paths = json.dumps([str(path) for path in game_folders], ensure_ascii=False)
             print(f"Scanning size: {title}", flush=True)
             size_bytes = sum(folder_size(path) for path in game_folders)
+            media = media_format(game_folders)
             row = db.execute(
                 "SELECT id,cover_url FROM games WHERE platform='ps5' AND title=? COLLATE NOCASE",
                 (title,),
             ).fetchone()
             if row:
                 db.execute(
-                    "UPDATE games SET size_bytes=?, raw_paths=?, folder_path=?, exe_path=NULL, updated_at=datetime('now') WHERE id=?",
-                    (size_bytes, raw_paths, str(folder), row[0]),
+                    "UPDATE games SET size_bytes=?, raw_paths=?, folder_path=?, exe_path=NULL, media_format=?, updated_at=datetime('now') WHERE id=?",
+                    (size_bytes, raw_paths, str(folder), media, row[0]),
                 )
                 game_id = row[0]
                 updated_count += 1
             else:
                 game_id = db.execute(
-                    "INSERT INTO games (platform,title,size_bytes,raw_paths,folder_path,status) VALUES ('ps5',?,?,?,?,'backlog')",
-                    (title, size_bytes, raw_paths, str(folder)),
+                    "INSERT INTO games (platform,title,size_bytes,raw_paths,folder_path,media_format,status) VALUES ('ps5',?,?,?,?,?,'backlog')",
+                    (title, size_bytes, raw_paths, str(folder), media),
                 ).lastrowid
                 new_count += 1
             active_game_ids.add(game_id)

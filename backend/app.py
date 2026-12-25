@@ -29,9 +29,9 @@ import enrich_story
 SIZE_RE = re.compile(r'^([\d.]+)\s*([KMGT]?)B?$', re.IGNORECASE)
 UNIT_MULT = {'': 1, 'K': 1024, 'M': 1024**2, 'G': 1024**3, 'T': 1024**4}
 NON_ALNUM_RE = re.compile(r'[^a-z0-9]+')
-PLATFORM_EXPORT_LABEL = {"gog": "GOG", "steam": "Steam", "ps3": "PS3", "ps4": "PS4", "ps5": "PS5", "switch": "Switch"}
+PLATFORM_EXPORT_LABEL = {"gog": "GOG", "steam": "Steam", "ps3": "PS3", "ps4": "PS4", "ps5": "PS5", "switch": "Switch", "others": "Others"}
 VALID_PLATFORMS = set(PLATFORM_EXPORT_LABEL)
-PLATFORM_ORDER = {name: index for index, name in enumerate(("gog", "steam", "ps3", "ps4", "ps5", "switch"))}
+PLATFORM_ORDER = {name: index for index, name in enumerate(("gog", "steam", "ps3", "ps4", "ps5", "switch", "others"))}
 EDITION_WORDS_RE = re.compile(
     r"\b(?:game of the year|goty|complete|definitive|director'?s cut|remastered|"
     r"enhanced|master collection version|digital deluxe edition|deluxe edition|collection)\b",
@@ -167,6 +167,7 @@ ensure_columns(_migration_db, "games", {
     "platform_id": "TEXT",
     "system_requirements": "TEXT",
     "trailer_url": "TEXT",
+    "media_format": "TEXT",
 })
 ensure_columns(_migration_db, "deleted_games", {
     "platform_id": "TEXT",
@@ -555,6 +556,11 @@ def switch_page():
     return send_from_directory(app.static_folder, "switch.html")
 
 
+@app.route("/others")
+def others_page():
+    return send_from_directory(app.static_folder, "others.html")
+
+
 @app.route("/multi-platform")
 def multi_platform_page():
     return send_from_directory(app.static_folder, "multi-platform.html")
@@ -782,6 +788,19 @@ def create_game():
         return jsonify(
             {"error": f"platform must be one of {sorted(VALID_PLATFORMS)}"}
         ), 400
+
+    if not data.get("allow_duplicate"):
+        matches = db.execute(
+            "SELECT id, title, platform FROM games WHERE lower(trim(title)) = lower(?)",
+            (raw_title,),
+        ).fetchall()
+        if matches:
+            return jsonify({
+                "error": "duplicate",
+                "matches": [
+                    {"id": m[0], "title": m[1], "platform": m[2]} for m in matches
+                ],
+            }), 409
 
     cur = db.execute(
         "INSERT INTO games (title, platform, size_bytes, raw_paths) VALUES (?, ?, 0, '[]')",
@@ -1175,7 +1194,7 @@ def dashboard_stats():
         }
 
     overall = platform_totals()
-    platforms = {p: platform_totals("WHERE platform = ?", (p,)) for p in ("gog", "steam", "ps3", "ps4", "ps5", "switch")}
+    platforms = {p: platform_totals("WHERE platform = ?", (p,)) for p in ("gog", "steam", "ps3", "ps4", "ps5", "switch", "others")}
 
     ids_verified = db.execute(
         "SELECT COUNT(*) c FROM games WHERE gog_catalog_id IS NOT NULL AND gog_catalog_id != ''"
@@ -1272,7 +1291,7 @@ def dashboard_insights():
 
     storage_by_platform = [
         {"platform": p, "size_bytes": r["s"], "size_human": human_size(r["s"])}
-        for p in ("gog", "steam", "ps3", "ps4", "ps5", "switch")
+        for p in ("gog", "steam", "ps3", "ps4", "ps5", "switch", "others")
         for r in [db.execute("SELECT COALESCE(SUM(size_bytes),0) s FROM games WHERE platform=?", (p,)).fetchone()]
     ]
 
@@ -1302,7 +1321,7 @@ def monitor_stats():
 
     # By platform
     by_platform = {}
-    for platform in ['gog', 'steam', 'ps3', 'ps4', 'ps5', 'switch']:
+    for platform in ['gog', 'steam', 'ps3', 'ps4', 'ps5', 'switch', 'others']:
         data = db.execute("""
             SELECT COUNT(*) count, COALESCE(SUM(size_bytes), 0) size
             FROM games WHERE platform = ?

@@ -326,18 +326,27 @@ def sync(source=DEFAULT_SOURCE, db_path=BASE_DIR / "games.db", enrich_media=True
             content_size = sum(path.stat().st_size for _kind, path in game["content"])
             total_size = game["base"].stat().st_size + content_size
             raw_paths = [str(game["base"])] + [str(path) for _kind, path in game["content"]]
+            # The NAS title folder ("<Title>/Base Game/<file>" -> "<Title>") is the
+            # game's linked backup folder, the same as other shelves' folder_path.
+            base_dir = game["base"].parent
+            if base_dir.name.casefold() == "base game":
+                folder_path = str(base_dir.parent)
+            elif base_dir == source:
+                folder_path = str(game["base"])
+            else:
+                folder_path = str(base_dir)
             row = db.execute("SELECT id,cover_url FROM games WHERE platform='switch' AND title=? COLLATE NOCASE", (game["title"],)).fetchone()
             if row:
                 game_id = row["id"]
                 db.execute(
-                    "UPDATE games SET platform_id=?,size_bytes=?,raw_paths=?,folder_path=NULL,exe_path=NULL,updated_at=datetime('now') WHERE id=?",
-                    (game["title_id"], total_size, json.dumps(raw_paths, ensure_ascii=False), game_id),
+                    "UPDATE games SET platform_id=?,size_bytes=?,raw_paths=?,folder_path=?,exe_path=NULL,updated_at=datetime('now') WHERE id=?",
+                    (game["title_id"], total_size, json.dumps(raw_paths, ensure_ascii=False), folder_path, game_id),
                 )
                 updated += 1
             else:
                 game_id = db.execute(
-                    "INSERT INTO games (platform,platform_id,title,size_bytes,raw_paths,status) VALUES ('switch',?,?,?,?,'backlog')",
-                    (game["title_id"], game["title"], total_size, json.dumps(raw_paths, ensure_ascii=False)),
+                    "INSERT INTO games (platform,platform_id,title,size_bytes,raw_paths,folder_path,status) VALUES ('switch',?,?,?,?,?,'backlog')",
+                    (game["title_id"], game["title"], total_size, json.dumps(raw_paths, ensure_ascii=False), folder_path),
                 ).lastrowid
                 added += 1
             active_ids.add(game_id)
